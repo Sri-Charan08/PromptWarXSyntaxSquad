@@ -8,6 +8,15 @@ import {
   Clock,
   MapPin,
   SlidersHorizontal,
+  Cake,
+  GraduationCap,
+  Laptop,
+  Heart,
+  Mic,
+  Briefcase,
+  Music,
+  Wand2,
+  Gauge,
 } from 'lucide-react';
 import {
   EVENT_TYPES,
@@ -16,6 +25,7 @@ import {
 } from '../utils/validators.js';
 import { formatDisplayDate, getTodayISO } from '../utils/dateUtils.js';
 import { formatINR } from '../utils/currencyUtils.js';
+import { getEventProfile } from '../services/eventService.js';
 
 function getFutureDateISO(daysAhead) {
   const dt = new Date();
@@ -26,9 +36,20 @@ function getFutureDateISO(daysAhead) {
   return `${y}-${m}-${d}`;
 }
 
+const EVENT_TYPE_META = {
+  'Birthday Party': { icon: Cake, hint: 'Games, cake & socials' },
+  'College Festival': { icon: GraduationCap, hint: 'Stages, NOC & crowd' },
+  Workshop: { icon: Laptop, hint: 'Labs, Wi-Fi & kits' },
+  Wedding: { icon: Heart, hint: 'Rituals, banquet & VIP' },
+  Conference: { icon: Mic, hint: 'Keynotes, AV & badges' },
+  'Corporate Event': { icon: Briefcase, hint: 'Townhall & gala dinner' },
+  'Cultural Event': { icon: Music, hint: 'Performers & lighting' },
+  'Custom Event': { icon: Wand2, hint: 'Flexible run-of-show' },
+};
+
 const QUICK_PRESETS = [
   {
-    label: 'Birthday Party (50 guests)',
+    label: 'Birthday (50g)',
     data: {
       eventName: '21st Milestone Birthday Bash',
       eventType: 'Birthday Party',
@@ -42,7 +63,7 @@ const QUICK_PRESETS = [
     },
   },
   {
-    label: 'College Festival (500 guests)',
+    label: 'College Fest (500g)',
     data: {
       eventName: 'TechnoCultural Annual Fest',
       eventType: 'College Festival',
@@ -56,7 +77,7 @@ const QUICK_PRESETS = [
     },
   },
   {
-    label: 'Tech Workshop (100 guests)',
+    label: 'Workshop (100g)',
     data: {
       eventName: 'Full-Stack AI Hands-On Bootcamp',
       eventType: 'Workshop',
@@ -123,20 +144,46 @@ export default function EventForm({ initialValues, onGenerate, isSubmitting = fa
     setWarnings([]);
   };
 
+  // Live feasibility gauge calculation
+  const numericBudget = Number(formData.budget);
+  const numericGuests = Number(formData.guests);
+  const profile = getEventProfile(formData.eventType);
+  const perGuest =
+    Number.isFinite(numericBudget) && numericBudget > 0 && Number.isFinite(numericGuests) && numericGuests > 0
+      ? Math.round(numericBudget / numericGuests)
+      : 0;
+  const feasibilityTone =
+    perGuest === 0
+      ? { label: 'Enter budget & guests', cls: 'text-slate-400 border-slate-800 bg-slate-950/50' }
+      : perGuest < profile.minPerGuestINR
+        ? {
+            label: `Tight (~₹${perGuest.toLocaleString('en-IN')}/guest vs ₹${profile.minPerGuestINR} baseline) — Devil's Advocate will audit`,
+            cls: 'text-amber-300 border-amber-500/35 bg-amber-500/10',
+          }
+        : perGuest >= profile.idealPerGuestINR
+          ? {
+              label: `Healthy (~₹${perGuest.toLocaleString('en-IN')}/guest — comfortable execution margin)`,
+              cls: 'text-emerald-300 border-emerald-500/35 bg-emerald-500/10',
+            }
+          : {
+              label: `Balanced (~₹${perGuest.toLocaleString('en-IN')}/guest — within viable ${formData.eventType} range)`,
+              cls: 'text-cyan-300 border-cyan-500/35 bg-cyan-500/10',
+            };
+
   return (
     <form
       onSubmit={handleSubmit}
-      className="glass-card rounded-3xl p-5 sm:p-8"
+      className="glass-card command-border rounded-3xl p-5 sm:p-8"
       noValidate
     >
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
+          <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-violet-300">
+            Mission Studio
+          </span>
           <h2 className="text-xl font-bold text-white sm:text-2xl">
-            Configure Your Event
+            Configure Your Event Parameters
           </h2>
-          <p className="mt-1 text-sm text-slate-400">
-            Enter your event parameters. Mastermind, Workhorse, and Devil&apos;s Advocate will collaborate locally to build and audit your plan.
-          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           {QUICK_PRESETS.map((preset) => (
@@ -144,17 +191,64 @@ export default function EventForm({ initialValues, onGenerate, isSubmitting = fa
               key={preset.label}
               type="button"
               onClick={() => applyPreset(preset)}
-              className="rounded-lg border border-slate-700/80 bg-slate-900/70 px-2.5 py-1 text-xs font-medium text-cyan-300 transition hover:border-cyan-500/40 hover:bg-cyan-500/10"
+              className="rounded-xl border border-slate-700/80 bg-slate-900/80 px-3 py-1.5 text-xs font-medium text-cyan-300 transition hover:border-cyan-500/50 hover:bg-cyan-500/10"
             >
-              {preset.label}
+              Load: {preset.label}
             </button>
           ))}
         </div>
       </div>
 
+      {/* Interactive Event Type Selector Grid */}
+      <div className="mb-6">
+        <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-slate-300">
+          1. Select Event Type *
+        </label>
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          {EVENT_TYPES.map((type) => {
+            const meta = EVENT_TYPE_META[type] || EVENT_TYPE_META['Custom Event'];
+            const Icon = meta.icon;
+            const selected = formData.eventType === type;
+            return (
+              <button
+                key={type}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => updateField('eventType', type)}
+                className={`flex items-start gap-2.5 rounded-2xl border p-3 text-left transition ${
+                  selected
+                    ? 'border-cyan-400/70 bg-gradient-to-br from-violet-600/25 to-cyan-500/15 shadow-md shadow-cyan-500/10'
+                    : 'border-slate-800 bg-slate-950/55 hover:border-slate-700 hover:bg-slate-900/70'
+                }`}
+              >
+                <div
+                  className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                    selected ? 'bg-cyan-400/20 text-cyan-300' : 'bg-slate-900 text-slate-400'
+                  }`}
+                >
+                  <Icon className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className={`truncate text-xs font-bold ${selected ? 'text-white' : 'text-slate-200'}`}>
+                    {type}
+                  </p>
+                  <p className="truncate text-[10px] text-slate-400">{meta.hint}</p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+        {errors.eventType && (
+          <p className="mt-1.5 flex items-center gap-1 text-xs text-rose-400">
+            <AlertCircle className="h-3.5 w-3.5" />
+            {errors.eventType}
+          </p>
+        )}
+      </div>
+
       <div className="grid gap-5 md:grid-cols-2">
         {/* Event Name */}
-        <div className="md:col-span-2">
+        <div>
           <label htmlFor="eventName" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-300">
             Event Name (Optional)
           </label>
@@ -163,34 +257,9 @@ export default function EventForm({ initialValues, onGenerate, isSubmitting = fa
             type="text"
             value={formData.eventName}
             onChange={(e) => updateField('eventName', e.target.value)}
-            placeholder="e.g., Horizon Tech Fest 2026 or Priya's Birthday"
-            className="w-full rounded-xl border border-slate-700/80 bg-slate-950/70 px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
+            placeholder={`e.g., My ${formData.eventType}`}
+            className="w-full rounded-xl border border-slate-700/80 bg-slate-950/70 px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:border-cyan-400 focus:outline-none focus:ring-2 focus:ring-cyan-400/20"
           />
-        </div>
-
-        {/* Event Type */}
-        <div>
-          <label htmlFor="eventType" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-300">
-            Event Type *
-          </label>
-          <select
-            id="eventType"
-            value={formData.eventType}
-            onChange={(e) => updateField('eventType', e.target.value)}
-            className="w-full rounded-xl border border-slate-700/80 bg-slate-950/70 px-4 py-2.5 text-sm text-white focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
-          >
-            {EVENT_TYPES.map((type) => (
-              <option key={type} value={type} className="bg-slate-900">
-                {type}
-              </option>
-            ))}
-          </select>
-          {errors.eventType && (
-            <p className="mt-1.5 flex items-center gap-1 text-xs text-rose-400">
-              <AlertCircle className="h-3.5 w-3.5" />
-              {errors.eventType}
-            </p>
-          )}
         </div>
 
         {/* Event Date */}
@@ -206,7 +275,7 @@ export default function EventForm({ initialValues, onGenerate, isSubmitting = fa
               min={todayISO}
               value={formData.eventDate}
               onChange={(e) => updateField('eventDate', e.target.value)}
-              className="w-full rounded-xl border border-slate-700/80 bg-slate-950/70 py-2.5 pl-10 pr-4 text-sm text-white focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
+              className="w-full rounded-xl border border-slate-700/80 bg-slate-950/70 py-2.5 pl-10 pr-4 text-sm text-white focus:border-cyan-400 focus:outline-none focus:ring-2 focus:ring-cyan-400/20"
             />
           </div>
           {formData.eventDate && !errors.eventDate && (
@@ -237,12 +306,12 @@ export default function EventForm({ initialValues, onGenerate, isSubmitting = fa
               value={formData.budget}
               onChange={(e) => updateField('budget', e.target.value)}
               placeholder="150000"
-              className="w-full rounded-xl border border-slate-700/80 bg-slate-950/70 py-2.5 pl-10 pr-4 text-sm text-white placeholder-slate-500 focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
+              className="w-full rounded-xl border border-slate-700/80 bg-slate-950/70 py-2.5 pl-10 pr-4 font-mono text-sm text-white placeholder-slate-500 focus:border-cyan-400 focus:outline-none focus:ring-2 focus:ring-cyan-400/20"
             />
           </div>
           {Number(formData.budget) > 0 && !errors.budget && (
             <p className="mt-1 text-xs text-slate-400">
-              Formatted: <span className="font-semibold text-emerald-300">{formatINR(formData.budget)}</span>
+              Total cap: <span className="font-semibold text-emerald-300">{formatINR(formData.budget)}</span>
             </p>
           )}
           {errors.budget && (
@@ -268,7 +337,7 @@ export default function EventForm({ initialValues, onGenerate, isSubmitting = fa
               value={formData.guests}
               onChange={(e) => updateField('guests', e.target.value)}
               placeholder="200"
-              className="w-full rounded-xl border border-slate-700/80 bg-slate-950/70 py-2.5 pl-10 pr-4 text-sm text-white placeholder-slate-500 focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
+              className="w-full rounded-xl border border-slate-700/80 bg-slate-950/70 py-2.5 pl-10 pr-4 font-mono text-sm text-white placeholder-slate-500 focus:border-cyan-400 focus:outline-none focus:ring-2 focus:ring-cyan-400/20"
             />
           </div>
           {errors.guests && (
@@ -280,11 +349,19 @@ export default function EventForm({ initialValues, onGenerate, isSubmitting = fa
         </div>
       </div>
 
+      {/* Live Per-Guest Feasibility Gauge */}
+      <div className={`mt-4 flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs ${feasibilityTone.cls}`}>
+        <Gauge className="h-4 w-4 shrink-0" />
+        <span>
+          <strong>Instant Per-Guest Check:</strong> {feasibilityTone.label}
+        </span>
+      </div>
+
       {/* Optional Preferences */}
-      <div className="mt-6 rounded-2xl border border-slate-800/90 bg-slate-950/40 p-4 sm:p-5">
+      <div className="mt-5 rounded-2xl border border-slate-800/90 bg-slate-950/50 p-4 sm:p-5">
         <div className="mb-3.5 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-cyan-300">
           <SlidersHorizontal className="h-3.5 w-3.5" />
-          Optional Preferences
+          Optional Context &amp; Preferences
         </div>
 
         <div className="grid gap-4 sm:grid-cols-3">
@@ -297,7 +374,7 @@ export default function EventForm({ initialValues, onGenerate, isSubmitting = fa
               id="venueSetting"
               value={formData.venueSetting}
               onChange={(e) => updateField('venueSetting', e.target.value)}
-              className="w-full rounded-xl border border-slate-700/80 bg-slate-900/90 px-3 py-2 text-sm text-white focus:border-violet-500 focus:outline-none"
+              className="w-full rounded-xl border border-slate-700/80 bg-slate-900/90 px-3 py-2 text-sm text-white focus:border-cyan-400 focus:outline-none"
             >
               <option value="indoor">Indoor</option>
               <option value="outdoor">Outdoor</option>
@@ -314,7 +391,7 @@ export default function EventForm({ initialValues, onGenerate, isSubmitting = fa
               id="timeSlot"
               value={formData.timeSlot}
               onChange={(e) => updateField('timeSlot', e.target.value)}
-              className="w-full rounded-xl border border-slate-700/80 bg-slate-900/90 px-3 py-2 text-sm text-white focus:border-violet-500 focus:outline-none"
+              className="w-full rounded-xl border border-slate-700/80 bg-slate-900/90 px-3 py-2 text-sm text-white focus:border-cyan-400 focus:outline-none"
             >
               <option value="morning">Morning</option>
               <option value="afternoon">Afternoon</option>
@@ -334,7 +411,7 @@ export default function EventForm({ initialValues, onGenerate, isSubmitting = fa
               max="12"
               value={formData.preferredDurationHours}
               onChange={(e) => updateField('preferredDurationHours', Number(e.target.value))}
-              className="mt-2 w-full accent-violet-500"
+              className="mt-2 w-full accent-cyan-400"
             />
           </div>
         </div>
@@ -349,7 +426,7 @@ export default function EventForm({ initialValues, onGenerate, isSubmitting = fa
             value={formData.specialRequirements}
             onChange={(e) => updateField('specialRequirements', e.target.value)}
             placeholder="e.g., Live DJ, vegetarian catering, projector & live stream, wheelchair access..."
-            className="w-full rounded-xl border border-slate-700/80 bg-slate-900/80 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:border-violet-500 focus:outline-none"
+            className="w-full rounded-xl border border-slate-700/80 bg-slate-900/80 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:border-cyan-400 focus:outline-none"
           />
         </div>
       </div>
@@ -364,12 +441,12 @@ export default function EventForm({ initialValues, onGenerate, isSubmitting = fa
 
       <div className="mt-6 flex flex-col items-stretch justify-between gap-3 sm:flex-row sm:items-center">
         <p className="text-xs text-slate-400">
-          100% local deterministic multi-agent computation. No external paid APIs required.
+          Mastermind, Workhorse &amp; Devil&apos;s Advocate execute locally in real time.
         </p>
         <button
           type="submit"
           disabled={isSubmitting}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 via-fuchsia-600 to-cyan-500 px-6 py-3.5 text-sm font-bold tracking-wide text-white shadow-lg shadow-violet-600/30 transition hover:brightness-110 disabled:opacity-60"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 via-fuchsia-600 to-cyan-500 px-7 py-3.5 text-sm font-bold tracking-wide text-white shadow-lg shadow-violet-600/30 transition hover:brightness-110 disabled:opacity-60"
         >
           <Sparkles className="h-4 w-4" />
           <span>GENERATE MY EVENT PLAN</span>

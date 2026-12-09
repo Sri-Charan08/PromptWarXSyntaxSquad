@@ -1,16 +1,84 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { Play, RotateCcw, ArrowRight } from 'lucide-react';
 import AgentCard from '../components/AgentCard.jsx';
 import AgentActivity from '../components/AgentActivity.jsx';
 
 export default function AgentRoom({ plan }) {
+  const [visibleLogCount, setVisibleLogCount] = useState(null);
+  const [isReplaying, setIsReplaying] = useState(false);
+
+  const logs = plan?.executionLog || [];
+
+  useEffect(() => {
+    setVisibleLogCount(null);
+    setIsReplaying(false);
+  }, [plan?.id, logs.length]);
+
+  useEffect(() => {
+    if (!isReplaying) return undefined;
+    if (visibleLogCount === null || visibleLogCount >= logs.length) {
+      setIsReplaying(false);
+      return undefined;
+    }
+    const timer = setTimeout(() => {
+      setVisibleLogCount((c) => (c === null ? logs.length : c + 1));
+    }, 260);
+    return () => clearTimeout(timer);
+  }, [isReplaying, visibleLogCount, logs.length]);
+
   if (!plan) return null;
-  const { agentStates, executionLog, strategySummary, tasks = [] } = plan;
+  const { agentStates, strategySummary, tasks = [] } = plan;
+
+  const displayedLogs =
+    visibleLogCount === null ? logs : logs.slice(0, visibleLogCount);
+
+  const startReplay = () => {
+    if (logs.length === 0) return;
+    setVisibleLogCount(1);
+    setIsReplaying(true);
+  };
+
+  const resetReplay = () => {
+    setIsReplaying(false);
+    setVisibleLogCount(null);
+  };
 
   return (
     <div className="space-y-6">
-      <div className="glass-card rounded-2xl p-5">
-        <h2 className="text-lg font-bold text-white">Multi-Agent Collaboration Room</h2>
-        <p className="mt-1 text-sm text-slate-300">{strategySummary}</p>
+      <div className="glass-card command-border flex flex-wrap items-center justify-between gap-4 rounded-2xl p-5">
+        <div className="max-w-2xl">
+          <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-wider text-cyan-300">
+            <span>Mastermind</span>
+            <ArrowRight className="h-3 w-3" />
+            <span>Workhorse</span>
+            <ArrowRight className="h-3 w-3" />
+            <span>Devil&apos;s Advocate</span>
+          </div>
+          <h2 className="mt-1 text-lg font-bold text-white">Multi-Agent Collaboration Room</h2>
+          <p className="mt-1 text-sm text-slate-300">{strategySummary}</p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {isReplaying ? (
+            <button
+              type="button"
+              onClick={resetReplay}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:border-cyan-500/40"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Show All ({logs.length})
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={startReplay}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 px-4 py-2 text-xs font-bold text-white shadow-md hover:brightness-110"
+            >
+              <Play className="h-3.5 w-3.5" />
+              Replay Execution Sequence
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="grid gap-5 md:grid-cols-3">
@@ -18,6 +86,8 @@ export default function AgentRoom({ plan }) {
         <AgentCard agent={agentStates?.workhorse} />
         <AgentCard agent={agentStates?.devilsAdvocate} />
       </div>
+
+      <AgentActivity logs={displayedLogs} />
 
       {/* Mastermind Task Decomposition Table */}
       <div className="glass-card rounded-2xl p-5">
@@ -72,8 +142,6 @@ export default function AgentRoom({ plan }) {
           </table>
         </div>
       </div>
-
-      <AgentActivity logs={executionLog} />
     </div>
   );
 }

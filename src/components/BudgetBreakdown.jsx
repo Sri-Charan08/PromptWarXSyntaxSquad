@@ -14,6 +14,17 @@ import {
   redistributeBudget,
 } from '../services/budgetService.js';
 
+const BAR_COLORS = [
+  'bg-violet-500',
+  'bg-cyan-400',
+  'bg-pink-500',
+  'bg-emerald-400',
+  'bg-amber-400',
+  'bg-blue-500',
+  'bg-rose-500',
+  'bg-slate-500',
+];
+
 export default function BudgetBreakdown({ budget, eventInput, onUpdateBudget }) {
   if (!budget || !budget.categories) return null;
 
@@ -46,7 +57,7 @@ export default function BudgetBreakdown({ budget, eventInput, onUpdateBudget }) 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-base font-bold text-white sm:text-lg">
-            Category-Wise Budget Breakdown & Live Editor
+            Category-Wise Budget Breakdown &amp; Interactive Sliders
           </h3>
           <p className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-400">
             <Info className="h-3.5 w-3.5 text-cyan-400" />
@@ -76,6 +87,20 @@ export default function BudgetBreakdown({ budget, eventInput, onUpdateBudget }) 
         </div>
       </div>
 
+      {/* Stacked Budget Ratio Bar */}
+      <div className="mb-4 space-y-1.5">
+        <div className="flex h-3 w-full overflow-hidden rounded-full bg-slate-900 ring-1 ring-slate-800">
+          {budget.categories.map((cat, idx) => (
+            <div
+              key={cat.key}
+              title={`${cat.category}: ${formatINR(cat.allocated)} (${cat.percentage}%)`}
+              className={`h-full border-r border-[#050816] last:border-r-0 ${BAR_COLORS[idx % BAR_COLORS.length]}`}
+              style={{ width: `${Math.max(0, cat.percentage)}%` }}
+            />
+          ))}
+        </div>
+      </div>
+
       {budget.isOverBudget && (
         <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3.5 text-xs text-rose-200">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
@@ -85,7 +110,7 @@ export default function BudgetBreakdown({ budget, eventInput, onUpdateBudget }) 
             </p>
             <p className="mt-0.5">
               Total allocated ({formatINR(budget.totalAllocated)}) exceeds available budget (
-              {formatINR(budget.totalBudget)}). Use Smart Budget Guard or lower discretionary categories.
+              {formatINR(budget.totalBudget)}). Use Smart Budget Guard or adjust sliders below.
             </p>
           </div>
         </div>
@@ -102,77 +127,85 @@ export default function BudgetBreakdown({ budget, eventInput, onUpdateBudget }) 
       )}
 
       <div className="space-y-3">
-        {budget.categories.map((cat) => (
-          <div
-            key={cat.key}
-            className={`rounded-xl border p-3.5 transition ${
-              cat.isNegative
-                ? 'border-rose-500/50 bg-rose-950/20'
-                : cat.isExpensive
-                  ? 'border-violet-500/35 bg-slate-950/60'
-                  : 'border-slate-800/80 bg-slate-950/45'
-            }`}
-          >
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-semibold text-white">{cat.category}</span>
-                  {cat.essential && (
-                    <span className="rounded bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-cyan-300">
-                      Essential
-                    </span>
-                  )}
-                  {cat.isExpensive && (
-                    <span className="inline-flex items-center gap-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-300">
-                      <Flame className="h-2.5 w-2.5" />
-                      High Share ({cat.percentage}%)
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs text-slate-400">{cat.estimatedNote}</p>
-              </div>
+        {budget.categories.map((cat, idx) => {
+          const sliderMax = Math.max(budget.totalBudget, cat.allocated);
+          const stepSize = Math.max(100, Math.round(budget.totalBudget / 100));
 
-              <div className="flex items-center gap-3">
-                <div className="w-36">
-                  <label htmlFor={`budget-${cat.key}`} className="sr-only">
-                    {cat.category} amount
-                  </label>
-                  <div className="relative">
-                    <span className="pointer-events-none absolute left-3 top-2 text-xs text-slate-400">
-                      ₹
-                    </span>
-                    <input
-                      id={`budget-${cat.key}`}
-                      type="number"
-                      min="0"
-                      step="100"
-                      value={cat.allocated}
-                      onChange={(e) => handleCategoryChange(cat.key, e.target.value)}
-                      className="w-full rounded-lg border border-slate-700 bg-slate-900 py-1.5 pl-7 pr-2.5 text-right font-mono text-sm font-semibold text-white focus:border-violet-500 focus:outline-none"
+          return (
+            <div
+              key={cat.key}
+              className={`rounded-xl border p-3.5 transition ${
+                cat.isNegative
+                  ? 'border-rose-500/50 bg-rose-950/20'
+                  : cat.isExpensive
+                    ? 'border-violet-500/35 bg-slate-950/60'
+                    : 'border-slate-800/80 bg-slate-950/45'
+              }`}
+            >
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`h-2.5 w-2.5 rounded-full ${BAR_COLORS[idx % BAR_COLORS.length]}`}
                     />
+                    <span className="text-sm font-semibold text-white">{cat.category}</span>
+                    {cat.essential && (
+                      <span className="rounded bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-cyan-300">
+                        Essential
+                      </span>
+                    )}
+                    {cat.isExpensive && (
+                      <span className="inline-flex items-center gap-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-300">
+                        <Flame className="h-2.5 w-2.5" />
+                        High Share ({cat.percentage}%)
+                      </span>
+                    )}
                   </div>
+                  <p className="text-xs text-slate-400">{cat.estimatedNote}</p>
                 </div>
-                <span className="w-12 text-right font-mono text-xs font-semibold text-cyan-300">
-                  {cat.percentage}%
-                </span>
+
+                <div className="flex items-center gap-3">
+                  <div className="w-36">
+                    <label htmlFor={`budget-${cat.key}`} className="sr-only">
+                      {cat.category} amount
+                    </label>
+                    <div className="relative">
+                      <span className="pointer-events-none absolute left-3 top-2 text-xs text-slate-400">
+                        ₹
+                      </span>
+                      <input
+                        id={`budget-${cat.key}`}
+                        type="number"
+                        min="0"
+                        step="100"
+                        value={cat.allocated}
+                        onChange={(e) => handleCategoryChange(cat.key, e.target.value)}
+                        className="w-full rounded-lg border border-slate-700 bg-slate-900 py-1.5 pl-7 pr-2.5 text-right font-mono text-sm font-semibold text-white focus:border-cyan-400 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                  <span className="w-12 text-right font-mono text-xs font-semibold text-cyan-300">
+                    {cat.percentage}%
+                  </span>
+                </div>
+              </div>
+
+              {/* Tactile Slider + Percentage Bar */}
+              <div className="mt-2.5 flex items-center gap-3">
+                <input
+                  type="range"
+                  aria-label={`${cat.category} slider`}
+                  min="0"
+                  max={sliderMax}
+                  step={stepSize}
+                  value={Math.max(0, cat.allocated)}
+                  onChange={(e) => handleCategoryChange(cat.key, e.target.value)}
+                  className="w-full accent-cyan-400"
+                />
               </div>
             </div>
-
-            {/* Percentage bar */}
-            <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
-              <div
-                className={`h-full rounded-full transition-all ${
-                  cat.isNegative
-                    ? 'bg-rose-500'
-                    : cat.isExpensive
-                      ? 'bg-gradient-to-r from-violet-500 to-amber-400'
-                      : 'bg-gradient-to-r from-violet-500 to-cyan-400'
-                }`}
-                style={{ width: `${Math.max(0, Math.min(100, cat.percentage))}%` }}
-              />
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

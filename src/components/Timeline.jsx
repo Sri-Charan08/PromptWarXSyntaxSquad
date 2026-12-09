@@ -16,6 +16,18 @@ import {
 } from '../utils/dateUtils.js';
 import { detectScheduleConflicts, resolveScheduleConflicts } from '../services/scheduleService.js';
 
+const STAGE_COLOR = {
+  Preparation: 'bg-slate-600',
+  'Venue Setup': 'bg-violet-500',
+  'Equipment Testing': 'bg-indigo-500',
+  'Guest Arrival': 'bg-cyan-500',
+  'Opening Ceremony': 'bg-sky-500',
+  'Main Activity': 'bg-fuchsia-500',
+  'Refreshment Break': 'bg-emerald-500',
+  'Closing Activities': 'bg-amber-500',
+  Cleanup: 'bg-slate-500',
+};
+
 export default function Timeline({ schedule = [], eventInput, onUpdateSchedule }) {
   const [editingId, setEditingId] = useState(null);
   const [draft, setDraft] = useState({});
@@ -31,6 +43,10 @@ export default function Timeline({ schedule = [], eventInput, onUpdateSchedule }
 
   const conflicts = detectScheduleConflicts(schedule, eventInput);
   const conflictIds = new Set(conflicts.flatMap((c) => c.affectedIds || []));
+  const totalScheduledMinutes = schedule.reduce(
+    (sum, item) => sum + Math.max(15, item.durationMinutes || 30),
+    0
+  );
 
   const startEdit = (item) => {
     setEditingId(item.id);
@@ -96,37 +112,70 @@ export default function Timeline({ schedule = [], eventInput, onUpdateSchedule }
 
   return (
     <div className="space-y-4">
-      {/* Header & Conflicts Banner */}
-      <div className="glass-card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4 sm:p-5">
-        <div>
-          <h3 className="text-base font-bold text-white sm:text-lg">
-            Chronological Event Timeline ({schedule.length} blocks)
-          </h3>
-          <p className="text-xs text-slate-400">
-            Edit any activity timing or add custom blocks. Devil&apos;s Advocate revalidates overlaps automatically.
-          </p>
-        </div>
+      {/* Header & Proportional Gantt Strip */}
+      <div className="glass-card space-y-4 rounded-2xl p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-base font-bold text-white sm:text-lg">
+              Chronological Event Timeline ({schedule.length} blocks • {formatDuration(totalScheduledMinutes)})
+            </h3>
+            <p className="text-xs text-slate-400">
+              Edit any activity timing or add custom blocks. Devil&apos;s Advocate revalidates overlaps automatically.
+            </p>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {conflicts.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            {conflicts.length > 0 && (
+              <button
+                type="button"
+                onClick={handleAutoResolve}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500/20 px-3.5 py-2 text-xs font-semibold text-amber-300 ring-1 ring-amber-500/40 transition hover:bg-amber-500/30"
+              >
+                <Wand2 className="h-3.5 w-3.5" />
+                Auto-Fix {conflicts.length} Conflict{conflicts.length > 1 ? 's' : ''}
+              </button>
+            )}
             <button
               type="button"
-              onClick={handleAutoResolve}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500/20 px-3.5 py-2 text-xs font-semibold text-amber-300 ring-1 ring-amber-500/40 transition hover:bg-amber-500/30"
+              onClick={() => setShowAddForm((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-violet-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-violet-500"
             >
-              <Wand2 className="h-3.5 w-3.5" />
-              Auto-Fix {conflicts.length} Conflict{conflicts.length > 1 ? 's' : ''}
+              <Plus className="h-3.5 w-3.5" />
+              Add Block
             </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setShowAddForm((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-violet-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-violet-500"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Add Block
-          </button>
+          </div>
         </div>
+
+        {/* Visual Day-Span Gantt Bar */}
+        {schedule.length > 0 && (
+          <div className="space-y-2">
+            <div className="flex h-3.5 w-full overflow-hidden rounded-full bg-slate-900 ring-1 ring-slate-800">
+              {schedule.map((item) => {
+                const widthPct = Math.max(
+                  3,
+                  ((item.durationMinutes || 30) / Math.max(1, totalScheduledMinutes)) * 100
+                );
+                const hasConflict = conflictIds.has(item.id);
+                const colorCls = hasConflict
+                  ? 'bg-rose-500'
+                  : STAGE_COLOR[item.stage] || 'bg-cyan-500';
+                return (
+                  <div
+                    key={item.id}
+                    title={`${item.activityName} (${formatTime12h(item.startTime)}–${formatTime12h(item.endTime)})`}
+                    className={`h-full border-r border-[#050816] last:border-r-0 ${colorCls}`}
+                    style={{ width: `${widthPct}%` }}
+                  />
+                );
+              })}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-slate-400">
+              <span>Start: {formatTime12h(schedule[0]?.startTime)}</span>
+              <span>Proportional Run-of-Show Distribution</span>
+              <span>End: {formatTime12h(schedule[schedule.length - 1]?.endTime)}</span>
+            </div>
+          </div>
+        )}
       </div>
 
       {conflicts.length > 0 && (
@@ -273,7 +322,7 @@ export default function Timeline({ schedule = [], eventInput, onUpdateSchedule }
                       onClick={saveEdit}
                       className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950"
                     >
-                      <Check className="h-3.5 w-3.5" /> Save & Revalidate
+                      <Check className="h-3.5 w-3.5" /> Save &amp; Revalidate
                     </button>
                   </div>
                 </div>

@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Wand2,
   History,
+  ArrowRight,
 } from 'lucide-react';
 
 const DOMAIN_BADGE = {
@@ -28,7 +29,7 @@ export default function RiskReport({ plan, onAutoFix }) {
     <div className="space-y-5">
       {/* Approval Banner */}
       <div
-        className={`glass-card flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-5 ${
+        className={`glass-card command-border flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-5 ${
           finalApprovalStatus === 'APPROVED'
             ? 'border-emerald-500/35'
             : finalApprovalStatus === 'APPROVED_WITH_WARNINGS'
@@ -46,7 +47,7 @@ export default function RiskReport({ plan, onAutoFix }) {
           )}
           <div>
             <h3 className="text-base font-bold text-white sm:text-lg">
-              Devil&apos;s Advocate Final Status:{' '}
+              Devil&apos;s Advocate Gate:{' '}
               <span
                 className={
                   finalApprovalStatus === 'APPROVED'
@@ -113,10 +114,60 @@ export default function RiskReport({ plan, onAutoFix }) {
         })}
       </div>
 
+      {/* Visual Audit Cycle Flow */}
+      <div className="glass-card rounded-2xl p-5">
+        <div className="flex items-center gap-2">
+          <History className="h-4 w-4 text-cyan-400" />
+          <h4 className="text-base font-bold text-white">
+            Multi-Agent Correction Flow ({correctionHistory.length} cycle
+            {correctionHistory.length === 1 ? '' : 's'})
+          </h4>
+        </div>
+        <div className="mt-4 grid gap-3 md:grid-cols-3">
+          {correctionHistory.map((entry, idx) => (
+            <div
+              key={idx}
+              className="relative flex flex-col justify-between rounded-xl border border-slate-800/90 bg-slate-950/65 p-4 text-xs"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono font-bold text-cyan-300">
+                    CYCLE #{entry.cycle}
+                  </span>
+                  <span
+                    className={`rounded px-2 py-0.5 font-mono text-[10px] font-bold ${
+                      entry.highSeverityCount > 0
+                        ? 'bg-rose-500/15 text-rose-300'
+                        : 'bg-emerald-500/15 text-emerald-300'
+                    }`}
+                  >
+                    {entry.statusAfterReview}
+                  </span>
+                </div>
+                <p className="mt-2 text-slate-300">
+                  Detected <strong className="text-white">{entry.issuesFound}</strong> issue(s)
+                  {entry.highSeverityCount > 0 ? ` (${entry.highSeverityCount} HIGH)` : ''}.
+                </p>
+                {entry.fixesApplied && entry.fixesApplied.length > 0 && (
+                  <ul className="mt-2 space-y-1 border-t border-slate-800 pt-2 text-emerald-300/90">
+                    {entry.fixesApplied.map((fix, fIdx) => (
+                      <li key={fIdx} className="flex items-start gap-1.5">
+                        <ArrowRight className="mt-0.5 h-3 w-3 shrink-0" />
+                        <span>{fix}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
       {/* Detected Risks & Advisories */}
       <div className="glass-card rounded-2xl p-5">
         <h4 className="text-base font-bold text-white">
-          Detected Risks & Correction Directives ({validation.issues.length})
+          Detected Risks &amp; Correction Directives ({validation.issues.length})
         </h4>
         {validation.issues.length === 0 ? (
           <p className="mt-3 text-sm text-emerald-300">
@@ -153,42 +204,6 @@ export default function RiskReport({ plan, onAutoFix }) {
             ))}
           </div>
         )}
-      </div>
-
-      {/* Correction Cycle History */}
-      <div className="glass-card rounded-2xl p-5">
-        <div className="flex items-center gap-2">
-          <History className="h-4 w-4 text-cyan-400" />
-          <h4 className="text-base font-bold text-white">
-            Correction Cycle History ({correctionHistory.length} cycle
-            {correctionHistory.length === 1 ? '' : 's'})
-          </h4>
-        </div>
-        <div className="mt-3 space-y-3">
-          {correctionHistory.map((entry, idx) => (
-            <div
-              key={idx}
-              className="rounded-xl border border-slate-800/80 bg-slate-950/50 p-3.5 text-xs"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-mono font-bold text-cyan-300">
-                  Review Cycle #{entry.cycle}
-                </span>
-                <span className="text-slate-400">
-                  Issues Found: <strong className="text-white">{entry.issuesFound}</strong> |
-                  Result: <strong className="text-emerald-300">{entry.statusAfterReview}</strong>
-                </span>
-              </div>
-              {entry.fixesApplied && entry.fixesApplied.length > 0 && (
-                <ul className="mt-2 space-y-1 text-emerald-300/90">
-                  {entry.fixesApplied.map((fix, fIdx) => (
-                    <li key={fIdx}>• Workhorse Fix: {fix}</li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          ))}
-        </div>
       </div>
     </div>
   );
